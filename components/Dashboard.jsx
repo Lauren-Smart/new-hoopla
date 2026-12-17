@@ -9,6 +9,7 @@ const STATE_POLL_MS = 15000;     // check for new celebration events every 15 s
 const SYNC_MS = 5 * 60 * 1000;   // HubSpot safety-net sync every 5 min
 const SCREEN_ROTATE_MS = 10000;  // rotate screens every 20 s
 const CELEBRATION_MS = 14000;
+const DRUMROLL_MS = 2800;         // deal sound opens with a drumroll; the reveal lands on the cymbal crash
 const HEARTBEAT_MS = 2 * 60 * 1000; // tell the server this screen is alive every 2 min
 const MAX_CATCH_UP = 8;            // most missed celebrations to replay in one go
 const BRAND_CONFETTI = ["#B91982", "#B41E1E", "#FA7855", "#FAB419", "#82E196", "#46C1BE", "#6EC8F5", "#FFFFFF"];
@@ -75,11 +76,26 @@ function Celebration({ event, onDone }) {
   // which previously kept resetting the 14 s timer forever).
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
-  useEffect(() => {
-    const t = setTimeout(() => doneRef.current(), CELEBRATION_MS);
-    return () => clearTimeout(t);
-  }, [event]);
   const isDeal = event.kind === "deal";
+  // Deals start with a drumroll build-up, then reveal on the crash.
+  const [revealed, setRevealed] = useState(!isDeal);
+  useEffect(() => {
+    const lead = isDeal ? DRUMROLL_MS : 0;
+    const r = setTimeout(() => setRevealed(true), lead);
+    const t = setTimeout(() => doneRef.current(), CELEBRATION_MS + lead);
+    return () => { clearTimeout(r); clearTimeout(t); };
+  }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!revealed) {
+    return (
+      <div className="sw-celebration">
+        <div className="sw-celebration-inner sw-drumroll">
+          <div className="sw-celebration-icon"><SmartIcon size={140} mono spin /></div>
+          <div className="sw-eyebrow">{event.test ? "Test run" : "Incoming"}</div>
+          <h1 className="sw-headline">Drumroll please</h1>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sw-celebration">
       <Confetti />
@@ -560,6 +576,11 @@ function MarketingLeadsScreen({ marketing }) {
   );
 }
 
+const DRUMROLL_CSS = `
+.sw-drumroll { animation: swDrumPulse 0.35s ease-in-out infinite alternate; }
+@keyframes swDrumPulse { from { transform: scale(0.97); opacity: 0.85; } to { transform: scale(1.03); opacity: 1; } }
+`;
+
 // ── main ────────────────────────────────────────────────────
 export default function Dashboard() {
   const [state, setState] = useState({
@@ -818,7 +839,7 @@ export default function Dashboard() {
 
   return (
     <div className="sw-root">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: CSS + DRUMROLL_CSS }} />
       <div className="sw-circle sw-circle-a" aria-hidden="true" />
       <div className="sw-circle sw-circle-b" aria-hidden="true" />
 
@@ -840,8 +861,8 @@ export default function Dashboard() {
           </button>
         </div>
       </header>
-      <audio ref={audioRef} src="/fanfare.mp3" preload="auto" />
-      <audio ref={deliveryAudioRef} src="/delivery.mp3" preload="auto" />
+      <audio ref={audioRef} src="/deal-drumroll.mp3" preload="auto" />
+      <audio ref={deliveryAudioRef} src="/delivery-v2.mp3" preload="auto" />
 
       <div className="sw-screen" key={current + (current === "photos" ? photoTick : "")}>
         {current === "sales" && <SalesScreen deals={state.deals} />}
